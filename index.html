@@ -1450,7 +1450,7 @@ function actUnkList(a){var o=actRows(a).filter(function(r){return !r.tc&&!r.it&&
  actRows(a).forEach(function(r){var t=luType(r.nm);if(!t)return;var own=luRec(a.d);if(own&&own.ty&&own.ty[t]&&own.ty[t].length)return;var A=luActTy(a.d,t);if(A)A.unk.forEach(function(n){o.push({nm:"🍱 "+t+": "+n,q:r.q})})});return o}
 function actUnk(){var n=0;acts().slice(0,7).forEach(function(a){n+=actUnkList(a).length});return n}
 function actApply(a){DOCS["sk:x:"+a.d]=Object.assign({},DOCS["sk:x:"+a.d]||{},a);
- var need={};actRows(a).forEach(function(r){if(luAdd(a.d,r.nm,r.q,need))return;if(r.tc){var t=DOCS["sk:t:"+r.tc];if(t)(t.ing||[]).forEach(function(x){need[x.i]=(need[x.i]||0)+x.q*r.q})}else if(r.it)need[r.it]=(need[r.it]||0)+r.q});
+ var need={};actRows(a).forEach(function(r){if(luAdd(a.d,r.nm,r.q,need))return;if(r.tc){var t=DOCS["sk:t:"+r.tc];if(t)(t.ing||[]).forEach(function(x){need[x.i]=(need[x.i]||0)+x.q*r.q*(r.f>0?r.f:1)})}else if(r.it)need[r.it]=(need[r.it]||0)+r.q});
  var d=a.d,ds=d.replace(/-/g,""),ids=[],ts=new Date(d+"T23:00:00").getTime();
  moves().forEach(function(m){if(m.k==="sl"&&m.d===d&&(!need[m.i]||m.id!=="sk:m:s"+ds+"-"+m.i)){DOCS[m.id]=Object.assign({},m,{del:1});delete DOCS[m.id].id;ids.push(m.id)}});/* v56: прибираємо й старі записи списання (після об’єднання товарів), щоб не було подвійного списання */
  var ni=0;Object.keys(need).forEach(function(i){if(!itemById(i))return;var id="sk:m:s"+ds+"-"+i;DOCS[id]={k:"sl",i:i,q:Math.round(need[i]*10000)/10000,r:"акт "+(a.no||""),w:"Checkbox",ts:ts,d:d};ids.push(id);ni++});
@@ -2066,6 +2066,51 @@ setInterval(function(){if(!document.hidden&&invOn())invPull(0)},600000);
 /* ---- v51: групи підвкладок складу, експорт для «Сьогодні» ---- */
 var _segV=seg;seg=function(){var h=_segV();try{return window.__v51seg?window.__v51seg(h,view):h}catch(e){return h}};
 var _rpV=renderPr;renderPr=function(){_rpV();try{if(window.__v51pr)window.__v51pr()}catch(e){}};
+/* v59: страви щоденного меню самі прив'язуються до шаблонів техкарт (або до схожої техкарти основного меню); коефіцієнт ваги; повідомлення в групу керівництва */
+(function(){
+var RULES=[
+ [/компот|узвар/,"Компот"],
+ [/(^|\s)(суп|крем суп|юшка|бульйон|капусняк|розсольник|борщ)/,function(n){return /сир|вершк/.test(n)?"Суп сирний":/кур(к|я|и)|курин/.test(n)?"Суп курячий":/горох|овоч|гриб|квасол|сочевиц|капусняк/.test(n)?"Суп гороховий":"Суп м"}],
+ [/солянк|хашлом|харчо|шурп|бограч/,function(){return "Суп м"}],
+ [/салат|вінегрет|винегрет/,function(n){return /капуст/.test(n)?"Салат з капусти":/краб|олів|олів|мімоз|м ясн|мясн|шуб|кур|шинк|ковбас|печін|майонез|міністер|столичн|яйц/.test(n)?"Салат м":"Салат овочевий"}],
+ [/котлет|тефтел|биточ|люля|фрикадел|зраз|голубц/,"Котлети"],
+ [/печінк/,"Печінка"],
+ [/хек|скумбр|минта|риба|рибн|оселед|судак|пангасіус|тілапі|карас|короп/,"Риба"],
+ [/гомілк|стегн|крил|окороч/,"Курка на кістці"],
+ [/млинц|налисник/,"Млинці"],
+ [/запіканк|запі анка|сирник/,"Запіканка"],
+ [/рагу|овочі туш|овочі гриль|овочі на грил/,"Овочі"],
+ [/гречк|булгур|(^|\s)рис(\s|$)|перлов|пшон|кус кус|кускус|каша/,"Гарнір крупа"],
+ [/макарон|спагет|(^|\s)паста|локшин/,"Гарнір макарони"],
+ [/картопл|пюре|деруни/,"Гарнір картопля"],
+ [/філе|грудк|нагетс|курк|курят|курин/,"Курка філе"],
+ [/свинин|відбивн|гуляш|печеня|жарко|шашлик|ребр|буженин|підчерев/,"Свинина"]
+];
+var SKIP=/піц|бургер|шаурм|(^|\s)рол|суші|лаваш|сендвіч|сэндвіч|хот.?дог|фрі|кава|кав(и|у)|чай|лате|латте|капуч|американо|еспрес|какао|сік|лимонад|смузі|коктейл|вода|пиво|вино|морозив|десерт|торт|тістеч|круасан|пиріж|соус|хліб|сет(\s|$)|ланч/;
+function tpls(){return tcs().filter(function(t){return /^шаблон/i.test(t.n)})}
+function tplFor(key){var k=nrm(key);return tpls().filter(function(t){return nrm(t.n.replace(/^Шаблон:\s*/i,"")).indexOf(k)===0})[0]||null}
+function wOf(s){var m=String(s).match(/(\d+(?:[.,]\d+)?)(?:\s*\/\s*\d+(?:[.,]\d+)?)*\s*(г|гр|мл)(?![а-яіїєґa-z])/i);return m?parseFloat(m[1].replace(",",".")):0}
+function atok(s){return nrm(s).split(" ").filter(function(w){return w.length>=3&&!/^\d+$/.test(w)}).map(function(w){return w.slice(0,5)})}
+function mainTc(name){var t=atok(name);if(t.length<2)return null;var best=null,bs=0;tcs().forEach(function(x){if(/^(шаблон|ланч)/i.test(x.n))return;var u=atok(x.n);if(u.length<2)return;var n=0;u.forEach(function(w){if(t.indexOf(w)>-1)n++});var a=n/u.length,b=n/t.length;if(((a>=0.8&&b>=0.5)||(a>=0.6&&b>=0.99))&&a+b>bs){bs=a+b;best=x}});return best}
+function pick(name){var n=" "+nrm(name)+" ";var mt=mainTc(name);if(mt)return {tc:mt,how:"схожа техкарта"};
+ for(var i=0;i<RULES.length;i++){var r=RULES[i];if(r[0].test(n)){var key=typeof r[1]==="function"?r[1](n):r[1],t=tplFor(key);if(t)return {tc:t,how:"шаблон"}}}return null}
+function fac(name,t){var a=wOf(name),b=wOf(t.n);if(!(a>0&&b>0)||a===b)return 1;var f=Math.round(a/b*1000)/1000;return f<0.25||f>4?1:f}
+window.nmAuto=function(send){if(window.LATTE_OFF||typeof nmGather!=="function")return [];var L;try{L=nmGather()}catch(e){return []}
+ var done=[],ids=[];L.forEach(function(e){if(e.st||!e.n||/^шаблон/i.test(e.n)||/^🍱/.test(e.n)||SKIP.test(" "+nrm(e.n)+" "))return;if(!e.dish&&!(e.src&&(e.src["продаж"]||e.src["банкет"]||e.src["неоплачене"])))return;var a=alGet(e.n);if(a&&(a.noauto||a.t||a.i||a.x))return;
+  var p=pick(e.n);if(!p)return;var f=e.dish?1:fac(e.n,p.tc),o={t:p.tc.id,auto:1};if(f!==1)o.f=f;var k=alSet(e.n,o);if(!k)return;ids.push(k);done.push({n:e.n,t:p.tc.n,f:f,how:p.how})});
+ if(!ids.length)return [];saveMany(ids);try{if(typeof nmReapply==="function")nmReapply()}catch(e){}NMK.t=0;
+ if(send!==false&&tok()){try{var lines=["Склад: страви автоматично прив'язано до техкарт ("+done.length+")"].concat(done.slice(0,50).map(function(d){return "• "+d.n+" → "+d.t.replace(/^Шаблон:\s*/i,"шаблон «").replace(/^(шаблон «.*)$/,"$1»")+(d.f!==1?" (×"+String(d.f).replace(".",",")+" за вагою)":"")})).concat(done.length>50?["… і ще "+(done.length-50)]:[],["Якщо щось не так: Латте Фінанси → Склад → Продажі й кухня → 🔗 Назви → «Уже прив'язано» → «Відв'язати» і оберіть правильне."]);
+  api("/api/skx/report",{lines:lines}).catch(function(){})}catch(e){}}
+ try{if(typeof render==="function"&&typeof view!=="undefined"&&view==="nm")render()}catch(e){}
+ return done};
+if(typeof matchSales==="function"){var _ms=matchSales;matchSales=function(rows){return _ms(rows).map(function(r){var a=alGet(r.nm);if(r.tc&&a&&a.t===r.tc&&a.f>0&&a.f!==1)r.f=a.f;return r})}}
+if(typeof alSet==="function"){var _as=alSet;alSet=function(n,o){var k=aliasKey(n),old=DOCS[k];if(old&&(old.auto||old.noauto)&&!(o&&o.auto))delete DOCS[k];return _as(n,o)}}
+document.addEventListener("click",function(ev){var t=ev.target;if(!t||!t.closest)return;var el=t.closest("[data-nmun]");if(!el)return;var k=aliasKey(el.dataset.nmun),a=DOCS[k];if(a&&a.auto){setTimeout(function(){DOCS[k]={noauto:1,ts:Date.now()};persist(k,DOCS[k]);if(typeof render==="function")render()},50)}},true);
+if(typeof pullActs==="function"){var _pa=pullActs;pullActs=async function(){try{nmAuto()}catch(e){}var n=await _pa.apply(this,arguments);try{nmAuto()}catch(e){}return n}}
+setTimeout(function(){try{if(typeof nmLoad==="function")nmLoad(0)}catch(e){}},8000);
+setTimeout(function(){try{nmAuto()}catch(e){}},20000);
+setInterval(function(){if(!document.hidden)try{nmAuto()}catch(e){}},10*60000);
+})();
 window.__sk={segRaw:function(){return _segV()},setView:function(v){view=v;try{localStorage.setItem(VW,v)}catch(e){}render();if(v==="acc")info()},getView:function(){return view}};
 try{nav();renderOv()}catch(e){}
 
@@ -2183,7 +2228,7 @@ function mark(){var b=$("more"),pop=$("morepop");if(!b)return;var tb=typeof tab!
 if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st(t);mark()}}
 more();
 })();
-(function(){var V="v58",D="30.11.2026";
+(function(){var V="v59",D="30.11.2026";
 function ver(){var s=document.getElementById("set");if(s&&!s.querySelector("#ver")){var p=document.createElement("p");p.id="ver";p.className="sub";p.style.cssText="margin:0 0 12px;font-weight:600";p.textContent="Версія застосунку: "+V+" · оновлено "+D;s.insertBefore(p,s.firstChild)}
  var m=document.getElementById("mode");if(m&&!document.getElementById("verside")){var q=document.createElement("p");q.id="verside";q.className="sub";q.textContent="Версія "+V;m.parentNode.appendChild(q)}}
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);ver()}}
