@@ -374,7 +374,7 @@ html.v51priv td:first-child{filter:none}
 @media print{.v51-tabs,.v51-sub,.v51-tools,.v51-add,#v51lock{display:none!important}}
 </style>
 <style id="v53">#dlgr label.rsub{margin:-4px 0 10px 14px;padding-left:12px;border-left:3px solid var(--gold2,#d9ad63);font-size:.9rem;color:var(--mut)}#dlgr label.rsub input{margin-top:4px}#rbq:empty{display:none}</style>
-<style id="v57">/* v57: помітний фокус з клавіатури (WCAG 2.4.7/1.4.11) і читабельніші дрібні підписи */
+<style id="v58">/* v58: помітний фокус з клавіатури (WCAG 2.4.7/1.4.11) і читабельніші дрібні підписи */
 :focus-visible{outline:3px solid #6B4E1E!important;outline-offset:2px;box-shadow:0 0 0 5px #F3E6C8!important}
 .v51-hero3 small,.v51-kv small{font-size:12px!important}
 .v51-kv .sub{color:#5F5247!important}
@@ -456,7 +456,7 @@ function money(n){return f(n,2)+" "+CFG.cur}
 function today(){return new Date().toLocaleDateString("sv")}
 function all(){return Object.keys(DOCS).filter(function(k){return k!=="cfg"&&k.indexOf("sk:")!==0&&k.indexOf("pr:")!==0}).map(function(k){var o=DOCS[k];o.id=k;return o})}
 function toast(m,id,st){var t=$("toast");t.innerHTML=esc(m)+(id?' <button data-ed="'+id+'">Змінити</button>':"");t.hidden=false;clearTimeout(toast.h);if(!st)toast.h=setTimeout(function(){t.hidden=true},6000)}
-function persist(id,o){if(col){var p=o===null?col.doc(id).delete():col.doc(id).set(o);p.catch(function(e){showErr("Не вдалося зберегти зміни у хмару: "+((e&&(e.code||e.message))||"помилка"))})}else{try{localStorage.setItem("latte-fin",JSON.stringify(DOCS))}catch(e){}if(typeof markDirty==="function")markDirty(id)}}
+function persist(id,o){if(col){var p=o===null?col.doc(id).delete():col.doc(id).set(o);p.catch(function(e){showErr("Не вдалося зберегти зміни у хмару: "+((e&&(e.code||e.message))||"помилка"))})}else{try{localStorage.setItem("latte-fin",JSON.stringify(DOCS))}catch(e){}if(o===null&&typeof delMark==="function")delMark(id);if(typeof markDirty==="function")markDirty(id)}}
 function put(id,o){DOCS[id]=o;persist(id,o);renderAll()}
 function del(id){delete DOCS[id];persist(id,null);renderAll()}
 function bk(d,g){return g==="d"?d:g==="m"?d.slice(0,7):g==="q"?d.slice(0,4)+"-К"+(Math.floor((+d.slice(5,7)-1)/3)+1):d.slice(0,4)}
@@ -626,23 +626,27 @@ if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!navigator.standalone)document
 var TGB=0,TGL=0;
 function lsj(k,d){try{return JSON.parse(localStorage.getItem(k)||d)}catch(e){return JSON.parse(d)}}
 function syncOn(){return !!(localStorage.getItem("latte-tg-url")&&localStorage.getItem("latte-tg-token"))}
+function delMark(id){var X=lsj("latte-deld","{}");X[id]=Date.now();try{localStorage.setItem("latte-deld",JSON.stringify(X))}catch(e){}}
+function dirtyN(){return Object.keys(lsj("latte-dirty","{}")).length}
+async function firstPull(u,H){var since=0,seen={},n=0;for(var k=0;k<40;k++){var r=await fetch(u+"/api/sync2",{method:"POST",headers:H,body:JSON.stringify({since:since,docs:[]})});if(r.status===401)throw new Error("Неправильний пароль синхронізації");if(!r.ok)throw new Error("Помилка сервісу ("+r.status+")");var j=await r.json(),rows=j.rows||[];rows.forEach(function(x){seen[x.id]=1;if(x.del){if(DOCS[x.id]!==undefined){delete DOCS[x.id];n++}}else{if(JSON.stringify(DOCS[x.id])!==JSON.stringify(x.data)){DOCS[x.id]=x.data;n++}if(x.id==="cfg")CFG=Object.assign(clone(DEF),x.data)}});since=j.cursor;if(rows.length<3000)break}
+var D=lsj("latte-dirty","{}");Object.keys(DOCS).forEach(function(k){if(!seen[k])D[k]=1});try{localStorage.setItem("latte-dirty",JSON.stringify(D));localStorage.setItem("latte-fin",JSON.stringify(DOCS))}catch(e){}localStorage.setItem("latte-since",String(Math.max(0,since-5000)));if(n)renderAll();return n}
 function markDirty(id){if(!syncOn())return;var D=lsj("latte-dirty","{}");D[id]=1;try{localStorage.setItem("latte-dirty",JSON.stringify(D))}catch(e){}clearTimeout(markDirty.t);markDirty.t=setTimeout(function(){tgSync(1,1)},3000)}
 async function tgSync(manual,quiet){
 var u=(localStorage.getItem("latte-tg-url")||"").trim().replace(/\/+$/,""),t=localStorage.getItem("latte-tg-token"),loud=manual&&!quiet;
 if(t&&/[^\x00-\xFF]/.test(t)){if(manual)showErr("Пароль містить не латинські символи (наприклад, кириличні літери, схожі на англійські). Перемкніть клавіатуру на англійську (Win+Пробіл) і введіть пароль ще раз.");return}
 if(!u||!t){if(loud)toast("Спершу вкажіть адресу сервісу та пароль у Налаштуваннях");return}
-if(TGB)return;if(!manual&&Date.now()-TGL<30000)return;TGB=1;TGL=Date.now();
+if(TGB){if(manual){clearTimeout(tgSync.r);tgSync.r=setTimeout(function(){tgSync(1,1)},4000)}return}if(!manual&&Date.now()-TGL<30000)return;TGB=1;TGL=Date.now();
 var H={"Authorization":"Bearer "+t,"Content-Type":"application/json"},again=false;
 try{
-if(localStorage.getItem("latte-since")===null){var D0={};Object.keys(DOCS).forEach(function(k){D0[k]=1});localStorage.setItem("latte-dirty",JSON.stringify(D0))}
+if(localStorage.getItem("latte-since")===null)await firstPull(u,H);
 var D=lsj("latte-dirty","{}"),all=Object.keys(D),ids=all.slice(0,400);again=all.length>400;
-var docs=ids.map(function(id){return{id:id,data:DOCS[id]===undefined?null:DOCS[id]}});
+var DL=lsj("latte-deld","{}"),docs=ids.map(function(id){return{id:id,data:DOCS[id]!==undefined?DOCS[id]:(DL[id]?null:undefined)}}).filter(function(x){return x.data!==undefined});
 if(loud)toast("Синхронізую…",0,1);
 var r=await fetch(u+"/api/sync2",{method:"POST",headers:H,body:JSON.stringify({since:parseInt(localStorage.getItem("latte-since")||"0",10),docs:docs})});
 if(r.status===401)throw new Error("Неправильний пароль синхронізації");
 if(r.status===500){var e5=await r.json().catch(function(){return{}});throw new Error(e5.error==="no_db"?"На сервері не підключено базу D1":"Помилка сервісу (500)")}
 if(!r.ok)throw new Error("Помилка сервісу ("+r.status+")");
-var j=await r.json(),D2=lsj("latte-dirty","{}");ids.forEach(function(id){delete D2[id]});localStorage.setItem("latte-dirty",JSON.stringify(D2));
+var j=await r.json(),D2=lsj("latte-dirty","{}"),DL2=lsj("latte-deld","{}");ids.forEach(function(id){delete D2[id];delete DL2[id]});localStorage.setItem("latte-dirty",JSON.stringify(D2));localStorage.setItem("latte-deld",JSON.stringify(DL2));localStorage.setItem("latte-synced",String(Date.now()));
 var ch=0,tg=0;
 (j.rows||[]).forEach(function(x){if(D2[x.id])return;
 if(x.del){if(DOCS[x.id]!==undefined){delete DOCS[x.id];ch++}return}
@@ -697,7 +701,7 @@ if(old&&old.man)return;
 if(a>0){
 var o={t:"i",d:x.d,a:a,c:p[1],v:"QR · "+p[4]+" "+pl(p[4]),m:card,g:"qr",n:p[3],s:0,q:p[4],ts:(old&&old.ts)||Date.now()};
 if(!old||old.a!==o.a||old.q!==o.q){DOCS[id]=o;ids.push(id);if(col)persist(id,o)}
-}else if(old){delete DOCS[id];ids.push(id);if(col)persist(id,null)}
+}else if(old){delete DOCS[id];ids.push(id);if(typeof delMark==="function")delMark(id);if(col)persist(id,null)}
 })});
 (j.close||[]).forEach(function(x){
 var cashM=(CFG.pm.filter(function(y){return/гот/i.test(y)})[0]||CFG.pm[0]);
@@ -708,7 +712,7 @@ if(old&&!old.sv)return;
 if(a>0){
 var o={t:"i",d:x.d,a:a,c:p[1],v:p[4],m:p[3],g:"виручка",n:"З сервера (каса дня)",s:0,sv:1,ts:(old&&old.ts)||Date.now()};
 if(!old||old.a!==o.a){DOCS[id]=o;ids.push(id);if(col)persist(id,o)}
-}else if(old){delete DOCS[id];ids.push(id);if(col)persist(id,null)}
+}else if(old){delete DOCS[id];ids.push(id);if(typeof delMark==="function")delMark(id);if(col)persist(id,null)}
 })});
 if(ids.length&&!col){
 try{localStorage.setItem("latte-fin",JSON.stringify(DOCS))}catch(e){}
@@ -1348,7 +1352,7 @@ function isNs(id){var it=id&&id!=="+"&&id!=="-"?itemById(id):null;return !!(it&&
 function nsFix(r){if(isNs(r.i))r.i="-";return r}
 function hCat(){var c=CFG.ce.filter(function(x){return /господар/i.test(x)})[0];if(c)return c;c="Господарські товари";var ix=CFG.ce.indexOf("Інше");if(ix<0)CFG.ce.push(c);else CFG.ce.splice(ix,0,c);DOCS.cfg=CFG;persist("cfg",CFG);return c}
 function hSum(){var h=0;if(RC&&!RC.only)RC.rows.forEach(function(r){if(r.inc&&r.i==="-"&&r.sum>0)h+=r.sum});return Math.round(h*100)/100}
-/* v57: вага/об’єм з назви позиції («3.100кг», «відро 4,5кг», «830г», «30л») — коли на чеку «шт», а товар у кг/л */
+/* v58: вага/об’єм з назви позиції («3.100кг», «відро 4,5кг», «830г», «30л») — коли на чеку «шт», а товар у кг/л */
 function nmW(nm){var m=String(nm||"").match(/(\d+(?:[.,]\d+)?)\s*(кг|гр|г|мл|л)(?![а-яіїєґa-z])/i);if(!m)return null;var u=m[2].toLowerCase();if(u==="гр")u="г";var q=num(m[1]);return q>0?{q:q,u:u}:null}
 function nmClean(nm){return String(nm||"").replace(/^\s*\d+(?:[.,]\d+)?\s*(кг|г|л|мл)\s+/i,"").replace(/\s+/g," ").trim().slice(0,60)}
 function rcConv(r){var it=r.i&&r.i!=="+"?itemById(r.i):null;if(!it)return{q:r.rq,ok:true};var c=convI(r.rq,r.ru,it);if(c.ok)return c;
@@ -1744,7 +1748,7 @@ function closeU(){var c=CUR;CUR=null;if(!c||Date.now()-c.u>4000)return;var ch=Ob
 var _per=persist;persist=function(id,o){recU(id,o);return _per(id,o)};
 var _sm=saveMany;saveMany=function(ids){ids.forEach(function(id){recU(id,DOCS[id])});return _sm(ids)};
 function ubar(t){var b=$("ubar");if(!b){b=document.createElement("div");b.id="ubar";b.style.cssText="position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 12px;border-radius:8px;z-index:9;max-width:92vw;display:flex;gap:10px;align-items:center";document.body.appendChild(b)}
- b.innerHTML='<span></span><button class="b g" type="button" id="ubtn">↩ Скасувати</button>';b.firstChild.textContent=t+". ";b.hidden=false;clearTimeout(UT);var hide=function(){UT=setTimeout(function(){if(b.matches(":hover"))return hide();b.hidden=true},12000)};hide()}/* v57: 12 с і не зникає під курсором */
+ b.innerHTML='<span></span><button class="b g" type="button" id="ubtn">↩ Скасувати</button>';b.firstChild.textContent=t+". ";b.hidden=false;clearTimeout(UT);var hide=function(){UT=setTimeout(function(){if(b.matches(":hover"))return hide();b.hidden=true},12000)};hide()}/* v58: 12 с і не зникає під курсором */
 function undoU(){var ids=ST.pop();if(!ids)return;BUSY=1;try{Object.keys(ids).forEach(function(id){var p=ids[id];if(p===undefined){delete DOCS[id];_per(id,null)}else{DOCS[id]=JSON.parse(p);_per(id,DOCS[id])}SH[id]=p})}finally{BUSY=0}
  var b=$("ubar");if(b)b.hidden=true;renderAll();toast("Скасовано")}
 document.addEventListener("click",function(e){if(e.target&&e.target.id==="ubtn")undoU()});
@@ -1781,7 +1785,7 @@ async function invParts(f){var n=String(f.name||"").toLowerCase(),mime=String(f.
  txt=txt.replace(/[ \t]+/g," ").replace(/(,\s*){4,}/g,", ").replace(/\n{3,}/g,"\n\n");
  if(txt.length>60000)txt=txt.slice(0,60000)+"\n…(далі обрізано)";
  return [{type:"text",text:"Вміст файлу «"+f.name+"»:\n"+txt}]}
-function invPrompt(){return "Це документ від постачальника кав'ярні в Україні, що прийшов електронною поштою. Покупець: Latte Cafe (у документах також «Латте», ФОП Проценко-Демчук). Визнач тип документа й витягни дані. Поверни ЛИШЕ JSON без пояснень:\n"+
+function invPrompt(){return "Це документ від постачальника кав'ярні в Україні, що прийшов електронною поштою. Покупець: Latte Cafe (у документах також «Латте», «Кооператив Латте» або ФОП власника кафе). Визнач тип документа й витягни дані. Поверни ЛИШЕ JSON без пояснень:\n"+
  "{\"type\":\"накладна|рахунок|чек|акт|інше\",\"number\":\"номер документа або null\",\"date\":\"YYYY-MM-DD або null\",\"vendor\":\"назва ПОСТАЧАЛЬНИКА (продавця), не покупця\",\"vendor_code\":\"ЄДРПОУ або ІПН постачальника або null\",\"total\":число (сума до сплати разом з ПДВ),\"category\":\"одна з: "+CFG.ce.join("; ")+"\",\"items\":[{\"name\":\"назва як у документі\",\"qty\":число,\"unit\":\"шт|кг|г|л|мл|пак\",\"sum\":число (сума рядка з ПДВ у гривнях)}]}\n"+
  "Правила: видаткова накладна, товарна накладна, ТТН з переліком товарів → \"накладна\". Рахунок на оплату, рахунок-фактура → \"рахунок\". Касовий чек → \"чек\". Акт робіт чи послуг → \"акт\". Лист, договір, прайс, реклама → \"інше\" з порожнім items.\n"+
  "Якщо ціни в рядках без ПДВ, а ПДВ указано окремо, розподіли ПДВ пропорційно між рядками, щоб сума рядків дорівнювала total. Доставку й тару вноси окремими рядками з їхньою назвою. Якщо одиниця — ящик, упаковка чи блок із зазначеною кількістю штук, переведи в штуки. «уп», «пач», «пак» → пак; «пл», «бут», «банк», «пляш» → шт. Числа з крапкою як роздільником. Не вигадуй позицій і цін; якщо кількості не видно, став 1. Сьогодні "+today()+"."}
@@ -1915,9 +1919,9 @@ var _tcFind0=tcFind;tcFind=function(name){var t=_tcFind0(name);if(t)return t;var
 matchSales=function(rows){return rows.map(function(r){var a=alGet(r.nm);if(a&&a.x)return{nm:r.nm,q:r.q,tc:"",it:"",ign:1};var t=tcFind(r.nm);if(t)return{nm:r.nm,q:r.q,tc:t.id,it:""};
  var it=items().filter(function(i){return nrm(i.n)===nrm(r.nm)})[0]||(a&&a.i&&itemById(a.i))||null;return{nm:r.nm,q:r.q,tc:"",it:it?it.id:""}})};
 document.addEventListener("input",function(ev){var t=ev.target;if(!t||!t.dataset||t.dataset.rcf===undefined)return;var sl=document.querySelector('[data-rci="'+t.dataset.rcf+'"]');if(!sl)return;var w=String(t.value||"").toLowerCase().split(/\s+/).filter(Boolean),vis=[];Array.prototype.forEach.call(sl.options,function(o,i){if(i<3){o.hidden=false;return}var tx=o.text.toLowerCase(),ok=w.every(function(x){return tx.indexOf(x)>-1});o.hidden=!ok;if(ok)vis.push(o)});if(w.length&&vis.length===1&&sl.value!==vis[0].value){sl.value=vis[0].value;sl.dispatchEvent(new Event("change",{bubbles:true}))}else if(w.length&&vis.length>1){sl.size=Math.min(8,vis.length+1)}else sl.size=0});
-var NMCH={};var SHV=null,SHT=0;/* v57: стан зміни Checkbox з воркера (/api/skx/shift, воркер v153+) */
+var NMCH={};var SHV=null,SHT=0;/* v58: стан зміни Checkbox з воркера (/api/skx/shift, воркер v153+) */
 function shiftInfo(){try{if(tok()&&Date.now()-SHT>6e5){SHT=Date.now();api("/api/skx/shift").then(function(j){var o=JSON.stringify(SHV);SHV=j&&j.ok?j:null;if(JSON.stringify(SHV)!==o&&typeof renderAll==="function")renderAll()}).catch(function(){})}}catch(e){}return SHV}
-/* v57: вибір користувача в «Назвах» (за назвою), підказки ✨ не підставляються самі */
+/* v58: вибір користувача в «Назвах» (за назвою), підказки ✨ не підставляються самі */
 function nmLab(v){if(!v)return "";if(v==="x")return "Не списувати";var t=v.slice(0,2)==="t:"?DOCS["sk:t:"+v.slice(2)]:null,i=v.slice(0,2)==="i:"?itemById(v.slice(2)):null;return t?t.n:i?i.n+" ("+i.u+")":""}
 document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.dataset||t.dataset.nmsel===undefined)return;var e=NMR&&NMR[+t.dataset.nmsel];if(!e)return;if(t.value)NMCH[e.n]=t.value;else delete NMCH[e.n];var h=t.parentNode&&t.parentNode.querySelector("[data-nmok]");if(h&&t.value)h.parentNode.remove()},true);
 function nmSug(name){var t=toks(name);if(!t.length)return "";var best="",bs=0;
@@ -2179,7 +2183,7 @@ function mark(){var b=$("more"),pop=$("morepop");if(!b)return;var tb=typeof tab!
 if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st(t);mark()}}
 more();
 })();
-(function(){var V="v57",D="22.11.2026";
+(function(){var V="v58",D="30.11.2026";
 function ver(){var s=document.getElementById("set");if(s&&!s.querySelector("#ver")){var p=document.createElement("p");p.id="ver";p.className="sub";p.style.cssText="margin:0 0 12px;font-weight:600";p.textContent="Версія застосунку: "+V+" · оновлено "+D;s.insertBefore(p,s.firstChild)}
  var m=document.getElementById("mode");if(m&&!document.getElementById("verside")){var q=document.createElement("p");q.id="verside";q.className="sub";q.textContent="Версія "+V;m.parentNode.appendChild(q)}}
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);ver()}}
@@ -2633,5 +2637,24 @@ try{var cm=today().slice(0,7);["e","i"].forEach(function(t){if(!F[t].m){F[t].m=c
 try{renderOv();renderList("e");renderList("i");renderStats();renderSet();markNav()}catch(e){if(window.console)console.error(e)}
 })();
 </script>
+<script>
+/* v58: одне активне вікно (два вікна з різними даними в пам'яті перезаписували одне одного) + попередження про невідправлені зміни */
+(function(){
+var me=Date.now()+"-"+Math.random().toString(36).slice(2),t0=Date.now(),bc=null;
+var _si=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(window.LATTE_OFF&&this===window.localStorage&&/^latte-/.test(String(k)))return;return _si.call(this,k,v)};
+if(typeof tgSync==="function"){var _ts=tgSync;tgSync=function(){if(window.LATTE_OFF)return;return _ts.apply(this,arguments)}}
+if(typeof persist==="function"){var _ps=persist;persist=function(){if(window.LATTE_OFF)return;return _ps.apply(this,arguments)}}
+function sleep(){if(window.LATTE_OFF)return;window.LATTE_OFF=1;var o=document.createElement("div");o.id="winoff";o.setAttribute("role","alertdialog");o.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(20,14,25,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:600 18px/1.4 system-ui,sans-serif;text-align:center;padding:24px";
+o.innerHTML='<div>Латте Фінанси відкрито в іншому вікні або вкладці</div><div style="font-weight:400;font-size:15px;opacity:.85;max-width:440px">Щоб зміни не затирали одна одну, працювати можна лише в одному вікні. Тут нічого не зберігається, доки ви не натиснете кнопку.</div><button type="button" style="font:700 16px system-ui;padding:12px 22px;border-radius:12px;border:0;cursor:pointer;background:#F0C979;color:#1A0A1F">Працювати в цьому вікні</button>';
+o.querySelector("button").onclick=function(){location.reload()};document.body.appendChild(o)}
+try{bc=new BroadcastChannel("latte-win");bc.onmessage=function(e){var m=e.data||{};if(m.t==="claim"&&m.id!==me)sleep()};bc.postMessage({t:"claim",id:me})}catch(e){}
+window.addEventListener("storage",function(e){if(window.LATTE_OFF)return;if(e.key==="latte-fin"&&Date.now()-t0<4000)location.reload()});
+function chk(){if(window.LATTE_OFF||typeof syncOn!=="function"||!syncOn())return;var n=typeof dirtyN==="function"?dirtyN():0,m=document.getElementById("mode");if(!m)return;
+if(n){if(!window.__ds)window.__ds=Date.now();if(Date.now()-window.__ds>20000){m.textContent="⏳ Не відправлено змін: "+n+". Перевірте інтернет; на цьому пристрої вони збережені.";m.style.color="#FF9C8A"}}else{window.__ds=0;if(/Не відправлено/.test(m.textContent)){m.textContent="Спільна база підключена: дані синхронізуються між пристроями";m.style.color=""}}}
+setInterval(chk,5000);
+window.addEventListener("beforeunload",function(e){if(window.LATTE_OFF||typeof syncOn!=="function"||!syncOn())return;if(typeof dirtyN==="function"&&dirtyN()>0){try{tgSync(1,1)}catch(x){}e.preventDefault();e.returnValue="";return ""}});
+})();
+</script>
 </body>
+
 </html>
