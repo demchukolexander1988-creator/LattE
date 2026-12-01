@@ -344,7 +344,7 @@ html.v51priv td:first-child{filter:none}
  .v51-day{grid-template-columns:1fr;gap:14px}
  .v51-col{gap:14px}
  .v51-col{display:contents}
- .v51-hello{order:0}.v51-o-hero{order:1}.v51-o-tasks{order:2}.v51-o-qa{order:3}.v51-o-chan{order:4}.v51-o-exp{order:5}.v51-o-sk{order:6}.v51-o-ops{order:7}.v51-o-link{order:8}
+ .v51-hello{order:0}.v51-o-hero{order:1}.v51-o-tasks{order:2}#v61pc{order:2}.v51-o-qa{order:3}.v51-o-chan{order:4}.v51-o-exp{order:5}.v51-o-sk{order:6}.v51-o-ops{order:7}.v51-o-link{order:8}
  .v51-hello h2{font-size:1.55rem}
  .v51-hero{padding:20px 18px;border-radius:22px}
  .v51-hero .v51-big{font-size:2.1rem}
@@ -379,7 +379,7 @@ html.v51priv td:first-child{filter:none}
 .v51-hero3 small,.v51-kv small{font-size:12px!important}
 .v51-kv .sub{color:#5F5247!important}
 </style>
-</head>
+<style>#v61pc .v61g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#v61pc .v61c{background:var(--bg2,#0000000a);border-radius:12px;padding:8px 10px;min-width:0}#v61pc .v61c small{display:block;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;opacity:.7}#v61pc .v61c b{display:block;font-size:1.15rem;margin:2px 0}#v61pc .v61c span{display:block;font-size:.72rem;opacity:.75;line-height:1.3}#v61pc .v61tg{border:0;background:none;cursor:pointer;font-size:1rem;padding:0 2px}</style></head>
 <body>
 <div class="w app">
 <aside class="side">
@@ -2164,7 +2164,7 @@ function col(p){return p==null?"⚪":p<=60?"🟢":p<=65?"🟡":"🔴"}
 function pc(p){return p==null?"—":Math.round(p)+"%"}
 function m0(v){return Math.round(v||0).toLocaleString("uk-UA")+" грн"}
 var MNL=["січень","лютий","березень","квітень","травень","червень","липень","серпень","вересень","жовтень","листопад","грудень"];
-window.primeData=function(){var t=today(),y=dAdd(t,-1),m0=t.slice(0,8)+"01",m=rng(m0,t),ml="З початку місяця";if(!(m.rev>0)){var pm=dAdd(m0,-1);m=rng(pm.slice(0,8)+"01",pm);ml="За "+MNL[+pm.slice(5,7)-1]}return{y:y,day:rng(y,y),w:rng(dAdd(y,-6),y),m:m,ml:ml}};
+window.primeData=function(){var t=today(),y=dAdd(t,-1),m0=t.slice(0,8)+"01",m=y>=m0?rng(m0,y):{rev:0},ml="З початку місяця (до вчора)";if(!(m.rev>0)){var pm=dAdd(m0,-1);m=rng(pm.slice(0,8)+"01",pm);ml="За "+MNL[+pm.slice(5,7)-1]}return{y:y,day:rng(y,y),w:rng(dAdd(y,-6),y),m:m,ml:ml}};
 function primeLines(){var P=primeData(),d=P.day,L=["💰 Продукти й зарплата за "+dm(P.y)+": "+col(d.tp)+" "+pc(d.tp)+" виручки"];
  if(d.rev>0){L.push("• Виручка: "+m0(d.rev));L.push("• Продукти за техкартами: "+m0(d.food)+" ("+pc(d.fp)+")");L.push("• Зарплата: "+m0(d.lab)+" ("+pc(d.lp)+")")}else L.push("• Виручку за цей день ще не внесено");
  L.push("За 7 днів: "+col(P.w.tp)+" "+pc(P.w.tp)+" (продукти "+pc(P.w.fp)+", зарплата "+pc(P.w.lp)+")");
@@ -2175,10 +2175,10 @@ function primeLines(){var P=primeData(),d=P.day,L=["💰 Продукти й з�
 window.primeSend=function(manual){return api("/api/skx/report",{lines:primeLines()}).then(function(){if(manual)toast("Звіт надіслано в Telegram")}).catch(function(e){if(manual)showErr("Звіт: "+((e&&e.message)||"помилка"))})};
 function primeAuto(){if(window.LATTE_OFF||!tok())return;var h=+new Date().toLocaleTimeString("en-GB",{timeZone:"Europe/Kiev",hour:"2-digit"}).slice(0,2);if(h<9)return;var k="sk:pcr:"+today();if(DOCS[k])return;DOCS[k]={ts:Date.now()};persist(k,DOCS[k]);primeSend(0)}
 function primeCard(){var P=primeData(),d=P.day,w=P.w,m=P.m;
- var cell=function(t,o){return '<div style="flex:1;min-width:8.5em"><small class="sub">'+t+'</small><div style="font-size:1.25rem;font-weight:700">'+col(o.tp)+' '+pc(o.tp)+'</div><small class="sub">продукти '+pc(o.fp)+' · зарплата '+pc(o.lp)+'</small></div>'};
- return '<div class="c" id="v61pc" style="margin:8px 0"><div class="row"><b style="flex:1">💰 Продукти й зарплата</b><button class="b g" id="v61pcs" type="button">📨 У Telegram</button></div><div class="row" style="gap:12px;flex-wrap:wrap">'+cell("Вчора, "+dm(P.y),d)+cell("7 днів",w)+cell(P.ml,m)+'</div>'+
-  '<p class="sub" style="margin:6px 0 0">Продукти рахуються за техкартами з актів списання, зарплата за табелем. Орієнтир: до 60% 🟢, 60–65% 🟡, понад 65% 🔴.'+(w.noAct?' <b class="e">За '+w.noAct+' дн. немає акту списання, тож частка продуктів занижена.</b>':"")+'</p></div>'}
-function pcIns(){try{var ov=g("ov");if(!ov)return;var old=g("v61pc");if(old)old.remove();var hl=ov.querySelector(".v51-hello");if(hl)hl.insertAdjacentHTML("afterend",primeCard());else ov.insertAdjacentHTML("afterbegin",primeCard())}catch(e){}}
+ var cell=function(t,o){return '<div class="v61c"><small>'+t+'</small><b>'+col(o.tp)+' '+pc(o.tp)+'</b><span>продукти '+pc(o.fp)+'<br>зарплата '+pc(o.lp)+'</span></div>'};
+ return '<div class="v51-card" id="v61pc"><h3>💰 Продукти й зарплата<span><button class="v61tg" id="v61pcs" type="button" title="Надіслати в Telegram">📨</button></span></h3><div class="v61g">'+cell("Вчора",d)+cell("7 днів",w)+cell(P.ml.replace(" (до вчора)",""),m)+'</div>'+
+  '<p class="sub" style="margin:8px 0 0;font-size:.78rem">Частка у виручці: продукти за техкартами + зарплата за табелем. 🟢 до 60% · 🟡 60–65% · 🔴 понад 65%.'+(w.noAct?' <b class="e">За '+w.noAct+' дн. немає акту списання — продукти занижені.</b>':"")+'</p></div>'}
+function pcIns(){try{var ov=g("ov");if(!ov)return;var old=g("v61pc");if(old)old.remove();var tk=ov.querySelector(".v51-o-tasks");if(tk)tk.insertAdjacentHTML("afterend",primeCard());else{var hl=ov.querySelector(".v51-hello");if(hl)hl.insertAdjacentHTML("afterend",primeCard())}}catch(e){}}
 (function(){var ov=g("ov");if(!ov||!window.MutationObserver)return;var mo=new MutationObserver(function(){if(!g("v61pc")&&ov.querySelector(".v51-hello"))pcIns()});mo.observe(ov,{childList:true,subtree:false});pcIns()})();
 
 /* ---- «Мало піти / пішло насправді» ---- */
@@ -2286,7 +2286,7 @@ document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.datase
 document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest("[data-osh]");if(!b)return;var v=b.dataset.osh,O=ordGroups(),tx=ordText(v,O.G[v]||[]);
  if(navigator.share)navigator.share({text:tx}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(tx).then(function(){toast("Текст скопійовано: вставте в чат постачальника")});else showErr(tx)});
 function dueToday(){var O=ordGroups(),out=[];O.ks.forEach(function(v){var S=sCfg(v);if(!S)return;var nx=nextOrd(S);if(nx&&nx.k===0)out.push(v+" ("+O.G[v].length+" поз.)")});return out}
-(function(){var ov=g("ov");if(!ov||!window.MutationObserver)return;new MutationObserver(function(){if(g("v63due")||!ov.querySelector(".v51-hello"))return;try{var L=dueToday();if(!L.length)return;var pcd=g("v61pc"),h='<div class="c" id="v63due" style="margin:8px 0"><div class="row"><button class="b g" data-go="ord" style="text-align:left;flex:1">🛒 Сьогодні замовлення: '+E(L.join(", "))+'</button></div></div>';if(pcd)pcd.insertAdjacentHTML("afterend",h);else ov.insertAdjacentHTML("afterbegin",h)}catch(e){}}).observe(ov,{childList:true})})();
+(function(){var ov=g("ov");if(!ov||!window.MutationObserver)return;new MutationObserver(function(){if(g("v63due"))return;var tk=ov.querySelector(".v51-o-tasks");if(!tk)return;try{var L=dueToday();if(!L.length)return;var ok=tk.querySelector(".v51-ok");if(ok)ok.remove();var b=document.createElement("button");b.type="button";b.className="v51-task warn";b.id="v63due";b.dataset.go="ord";b.textContent="🛒 Сьогодні замовлення: "+L.join(", ");Array.prototype.forEach.call(tk.querySelectorAll(".v51-task[data-go=ord]"),function(x){if(/Пора замовити/.test(x.textContent))x.remove()});var h3=tk.querySelector("h3");if(h3)h3.insertAdjacentElement("afterend",b);else tk.appendChild(b);var n=tk.querySelectorAll(".v51-task").length,sp=h3&&h3.querySelector("span");if(sp)sp.textContent=n;else if(h3)h3.insertAdjacentHTML("beforeend","<span>"+n+"</span>")}catch(e){}}).observe(ov,{childList:true})})();
 
 /* ---- аналіз меню ---- */
 var DRK=/кава|кофе|капуч|лате|латте|американо|еспрес|чай|какао|сік|сок|лимонад|смузі|вода|напій|раф|флет|мокко|мокачино|фрапе|глясе|молочн.*кокт|компот|узвар/i;
@@ -2488,7 +2488,7 @@ function mark(){var b=$("more"),pop=$("morepop");if(!b)return;var tb=typeof tab!
 if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st(t);mark()}}
 more();
 })();
-(function(){var V="v63",D="01.12.2026";
+(function(){var V="v64",D="01.12.2026";
 function ver(){var s=document.getElementById("set");if(s&&!s.querySelector("#ver")){var p=document.createElement("p");p.id="ver";p.className="sub";p.style.cssText="margin:0 0 12px;font-weight:600";p.textContent="Версія застосунку: "+V+" · оновлено "+D;s.insertBefore(p,s.firstChild)}
  var m=document.getElementById("mode");if(m&&!document.getElementById("verside")){var q=document.createElement("p");q.id="verside";q.className="sub";q.textContent="Версія "+V;m.parentNode.appendChild(q)}}
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);ver()}}
