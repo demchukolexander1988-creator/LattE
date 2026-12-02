@@ -2495,7 +2495,24 @@ function mark(){var b=$("more"),pop=$("morepop");if(!b)return;var tb=typeof tab!
 if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st(t);mark()}}
 more();
 })();
-(function(){var V="v65",D="01.12.2026";
+(function(){/* v66: безпека пристрою — які ключі збережено, вихід, повне очищення, новий токен */
+var KS=[["latte-qr-token","Токен сервера сайту (STATS_TOKEN)"],["latte-tg-token","Пароль синхронізації бота (APP_TOKEN)"],["latte-inv-token","Токен накладних з пошти"],["latte-key","Ключ Claude API"]];
+function has(k){try{return !!(localStorage.getItem(k)||"").trim()}catch(e){return false}}
+function dirtyN(){try{return Object.keys(JSON.parse(localStorage.getItem("latte-dirty")||"{}")).length}catch(e){return 0}}
+function gen(){var a=new Uint8Array(24);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(x){return("0"+x.toString(16)).slice(-2)}).join("")}
+var tries=0;
+function upd(){var u=document.getElementById("v66ks");if(u)u.innerHTML=KS.map(function(k){return "<li>"+esc(k[1])+": <span style=\"font-weight:600\">"+(has(k[0])?"✅ збережено":"— немає")+"</span></li>"}).join("");var w=document.getElementById("v66dw"),n=dirtyN();if(w){w.style.display=n?"":"none";w.textContent="Є несинхронізовані зміни: "+n+". Перед повним очищенням натисніть «Синхронізувати» (вкладка «Підключення»), інакше вони зникнуть."}}
+function box(){var s=document.getElementById("v51sec")||null;if(!s){if(tries++<40)setTimeout(box,100);return}tries=0;if(s.querySelector("#v66sec")){upd();return}
+ s.insertAdjacentHTML("beforeend",'<h2 id="v66sec">🔒 Безпека цього пристрою</h2><div class="c"><p class="sub">Ключі зберігаються лише на цьому телефоні чи ноутбуці. Якщо пристрій загубили або віддаєте іншій людині, вийдіть тут і змініть токени в Cloudflare.</p><ul id="v66ks" style="margin:6px 0 10px;padding-left:18px"></ul><p class="sub" id="v66dw" style="color:#b45309;font-weight:600;display:none"></p><div class="row"><button class="b g" id="v66out" type="button">Вийти: прибрати ключі</button><button class="b g e" id="v66wipe" type="button">Прибрати ключі й дані</button></div><p class="sub" style="margin-top:8px">«Вийти» прибирає лише ключі: записи лишаються, але без ключів нічого не надсилається й не синхронізується. «Прибрати ключі й дані» стирає з пристрою все; дані повернуться із синхронізації після входу.</p><h3 style="margin:14px 0 6px">Як змінити токен</h3><ol style="margin:0 0 8px;padding-left:18px"><li>Натисніть «Створити новий токен» і скопіюйте його.</li><li>Cloudflare → Workers → latte-pay → Settings → Variables and Secrets → STATS_TOKEN → вставити новий → Deploy.</li><li>Вставте той самий токен у розділі «Сервер кафе» (вкладка «Підключення») на кожному пристрої, де працює застосунок.</li></ol><div class="row"><button class="b g" id="v66gen" type="button">Створити новий токен</button></div><p id="v66tok" class="sub" style="word-break:break-all;font-family:monospace" hidden></p></div>');
+ document.getElementById("v66gen").onclick=function(){var t=gen(),p=document.getElementById("v66tok");p.textContent=t;p.hidden=false;try{navigator.clipboard.writeText(t).then(function(){toast("Новий токен скопійовано")},function(){toast("Скопіюйте токен вручну")})}catch(e){toast("Скопіюйте токен вручну")}};
+ document.getElementById("v66out").onclick=function(){ask("Прибрати з цього пристрою всі ключі й токени? Записи залишаться, але синхронізація, звіти й розпізнавання чеків зупиняться, доки не введете ключі знову.").then(function(ok){if(!ok)return;KS.forEach(function(k){try{localStorage.removeItem(k[0])}catch(e){}});toast("Ключі прибрано з цього пристрою");upd()})};
+ document.getElementById("v66wipe").onclick=function(){var n=dirtyN();ask((n?"Увага: "+n+" змін ще не синхронізовано, вони зникнуть. ":"")+"Стерти з цього пристрою всі ключі й усі дані застосунку? Щоб підтвердити, введіть слово ВИДАЛИТИ.","ВИДАЛИТИ").then(function(ok){if(!ok)return;try{if(typeof _LST!=="undefined"&&_LST){clearTimeout(_LST);_LST=0}}catch(e){}try{localStorage.clear()}catch(e){}location.replace(location.pathname)})};
+ upd();
+}
+if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);box()}}
+if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st.apply(this,arguments);if(t==="set")box()}}
+box()})();
+(function(){var V="v66",D="02.12.2026";
 function ver(){var s=document.getElementById("set");if(s&&!s.querySelector("#ver")){var p=document.createElement("p");p.id="ver";p.className="sub";p.style.cssText="margin:0 0 12px;font-weight:600";p.textContent="Версія застосунку: "+V+" · оновлено "+D;s.insertBefore(p,s.firstChild)}
  var m=document.getElementById("mode");if(m&&!document.getElementById("verside")){var q=document.createElement("p");q.id="verside";q.className="sub";q.textContent="Версія "+V;m.parentNode.appendChild(q)}}
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);ver()}}
