@@ -1768,8 +1768,16 @@ function invPend(){return invs().filter(function(x){return x.st==="rev"})}
 function lsj2(k){try{return JSON.parse(localStorage.getItem(k)||"{}")||{}}catch(e){return{}}}
 function invGet(a,q){var u=(localStorage.getItem(IU)||"").trim(),t=(localStorage.getItem(IT)||"").trim();
  if(!u||!t)return Promise.reject(new Error("Вкажіть адресу скрипта й пароль у Налаштуваннях (розділ «Накладні з пошти»)."));
- return fetch(u+(u.indexOf("?")>-1?"&":"?")+"a="+a+"&t="+encodeURIComponent(t)+(q||""),{redirect:"follow"}).then(function(r){return r.text()}).then(function(s){var j;try{j=JSON.parse(s)}catch(e){throw new Error("Скрипт відповів не даними. Перевірте URL (має закінчуватися на /exec) і доступ «Будь-хто» в розгортанні.")}
-  if(!j||j.ok===false)throw new Error(j&&j.error==="token"?"Невірний пароль скрипта (TOKEN)":(j&&j.error)||"помилка скрипта");return j})}
+ var im=/[?&]ids=([^&]*)/.exec(q||""),ids=im?decodeURIComponent(im[1]):"";
+ var parse=function(x){try{return JSON.parse(x)}catch(e){return null}};
+ var fin=function(j){if(!j)throw new Error("Скрипт відповів не даними. Перевірте URL (має закінчуватися на /exec) і доступ «Будь-хто» в розгортанні.");
+  if(j.ok===false)throw new Error(j.error==="token"?"Невірний пароль скрипта (TOKEN)":j.error==="post_only"?"Оновіть застосунок: скрипт накладних уже новий":(j.error||"помилка скрипта"));return j};
+ /* v67: пароль іде в тілі запиту (POST), а не в адресі, тож не лишається в журналах; старий скрипт (без doPost) — як раніше, через адресу */
+ return fetch(u,{method:"POST",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({a:a,t:t,ids:ids})}).then(function(r){return r.text()}).then(function(x){var j=parse(x);if(j)return fin(j);
+  return fetch(u+(u.indexOf("?")>-1?"&":"?")+"a="+a+"&t="+encodeURIComponent(t)+(q||""),{redirect:"follow"}).then(function(r){return r.text()}).then(function(y){return fin(parse(y))})})}
+function invMail(x){var m=/<([^>]+)>/.exec(String(x||"")),e=(m?m[1]:String(x||"")).trim().toLowerCase();return /^[^@\s]+@[^@\s]+$/.test(e)?e:""}
+/* v67: автоприйом лише від відправника, чию накладну вже хоч раз прийняли вручну */
+function invKnown(o){var e=invMail(o.fr);return !!e&&invs().some(function(x){return x.st==="done"&&!x.auto&&invMail(x.fr)===e})}
 function b64blob(b64,mime){var s=atob(b64),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:mime||""})}
 async function jpeg64(blob){var bm=await createImageBitmap(blob),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(bm.width*k));c.height=Math.max(1,Math.round(bm.height*k));c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
  var j=await new Promise(function(r,x){c.toBlob(function(b){b?r(b):x(new Error("Не вдалося обробити фото"))},"image/jpeg",.85)});
@@ -1827,7 +1835,7 @@ async function invProc(f){
    else if(it.p>0&&cv.q>0){var p=x.s/cv.q;if(p>2*it.p||p<it.p/2)w.push("«"+it.n+"»: ціна "+mny(p)+" за "+it.u+" замість звичайних "+mny(it.p)+".")}});
  }
  DOCS[id]=o;saveMany([id]);
- if(o.st==="rev"&&doc&&!w.length&&invAuto())invApply(id,1);
+ if(o.st==="rev"&&doc&&!w.length&&invAuto()){if(invKnown(o))invApply(id,1);else{w.push("Новий відправник ("+(invMail(o.fr)||"без адреси")+"): перший раз прийміть вручну, далі його накладні прийматимуться автоматично.");saveMany([id])}}
  return {id:id,st:DOCS[id].st}}
 function invApply(id,auto){
  var o=DOCS[id];if(!o||o.st==="done")return;
@@ -1868,9 +1876,9 @@ async function invPull(manual){
  if(!localStorage.getItem("latte-key")){invMsg="Для розпізнавання потрібен ключ Claude API (Налаштування → «Розпізнавання чеків і файлів»). Листи чекають у пошті.";if(manual)showErr(invMsg);render();return}
  if(!manual&&Date.now()-(+localStorage.getItem(IL)||0)<600000)return;
  invBusy=1;try{localStorage.setItem(IL,String(Date.now()))}catch(e){}
- var got=0,auto=0,rev=0,guard=0,fails=lsj2(IF),errs=[],more=false,rep=[];
+ var unk=0,got=0,auto=0,rev=0,guard=0,fails=lsj2(IF),errs=[],more=false,rep=[];
  try{do{if(manual)toast("Перевіряю пошту…",0,1);
-   var j=await invGet("list");if(j.addr)try{localStorage.setItem(IAD,j.addr)}catch(e){}
+   var j=await invGet("list");if(j.unknown)unk=Math.max(unk,+j.unknown||0);if(j.addr)try{localStorage.setItem(IAD,j.addr)}catch(e){}
    var ok=[],rel=[],fl=j.files||[],stop=0;
    for(var i=0;i<fl.length;i++){var f=fl[i];toast("Розпізнаю накладну «"+f.name+"»… (до хвилини)",0,1);
     try{var res=await invProc(f);ok.push(f.id);delete fails[f.id];if(!res.old){got++;var x=DOCS[res.id];if(res.st==="done"){auto++;rep.push("✅ "+(x.v||"?")+(x.no?" №"+x.no:"")+": "+mny(x.a||0)+", "+(x.mv||[]).length+" поз."+((x.ni||[]).length?" (нових карток "+x.ni.length+")":""))}else if(res.st==="rev"){rev++;rep.push("👀 На перевірку: "+(x.v||"?")+(x.no?" №"+x.no:"")+" "+mny(x.a||0))}}}
@@ -1881,7 +1889,7 @@ async function invPull(manual){
    if(ok.length)await invGet("done","&ids="+encodeURIComponent(ok.join(",")));
    if(rel.length)await invGet("release","&ids="+encodeURIComponent(rel.join(",")));
    more=!!j.more&&!rel.length}while(more&&++guard<5);
-  invMsg="Остання перевірка: "+new Date().toLocaleString("uk-UA")+(got?". Нових документів: "+got+" (автоматично прийнято "+auto+", на перевірку "+rev+")":". Нових накладних немає")+(errs.length?". Помилки: "+errs.join("; "):"");
+  invMsg="Остання перевірка: "+new Date().toLocaleString("uk-UA")+(got?". Нових документів: "+got+" (автоматично прийнято "+auto+", на перевірку "+rev+")":". Нових накладних немає")+(errs.length?". Помилки: "+errs.join("; "):"")+(unk?". Пропущено листів від невідомих відправників: "+unk+" (у пошті мітка «Латте/Невідомі відправники»; щоб приймати — додайте адресу в SENDERS скрипта)":"");
   if(manual||got)toast(got?(auto?"Накладні: прийнято "+auto+(rev?", на перевірку "+rev:""):"Нових накладних на перевірку: "+rev):"Нових накладних немає");
   if(rep.length&&tok())api("/api/skx/report",{lines:["📨 Накладні з пошти"].concat(rep)}).catch(function(){});
  }catch(e){invMsg="Не вдалося перевірити пошту: "+((e&&e.message)||"помилка")+(e&&e.name==="TypeError"?" (немає зв'язку зі скриптом)":"");if(manual){g("toast").hidden=true;showErr(invMsg)}}
@@ -2512,7 +2520,7 @@ function box(){var s=document.getElementById("v51sec")||null;if(!s){if(tries++<4
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);box()}}
 if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st.apply(this,arguments);if(t==="set")box()}}
 box()})();
-(function(){var V="v66",D="02.12.2026";
+(function(){var V="v67",D="09.12.2026";
 function ver(){var s=document.getElementById("set");if(s&&!s.querySelector("#ver")){var p=document.createElement("p");p.id="ver";p.className="sub";p.style.cssText="margin:0 0 12px;font-weight:600";p.textContent="Версія застосунку: "+V+" · оновлено "+D;s.insertBefore(p,s.firstChild)}
  var m=document.getElementById("mode");if(m&&!document.getElementById("verside")){var q=document.createElement("p");q.id="verside";q.className="sub";q.textContent="Версія "+V;m.parentNode.appendChild(q)}}
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);ver()}}
