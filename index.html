@@ -839,8 +839,8 @@ function render(){var el=$("pay");if(!el)return;var j=C[ym],h='<div class="row" 
  if(!j){h+='<p class="sub">Даних за цей місяць ще немає. Натисніть «Оновити» (потрібні адреса сервера й токен у Налаштуваннях, розділ «QR-оплати»).</p>';el.innerHTML=h;return}
  var t=j.tot||{};
  h+='<div class="cards"><div class="c"><small>Годин</small><b>'+hm(t.min)+'</b></div><div class="c"><small>Зарплата (години + премія)</small><b class="e">'+k2((t.base||0)+(t.bonus||0))+'</b></div><div class="c"><small>Чайові</small><b>'+k2(t.tips)+'</b></div><div class="c"><small>Разом до виплати</small><b>'+k2(t.total)+'</b></div></div>';
- h+='<p class="sub">Ставка '+k2(j.rate)+' за годину; премія з банкетів '+j.pct+'%. Дані з Telegram-табеля.</p>';
- h+='<div class="tw"><table><thead><tr><th>Працівник</th><th>Годин</th><th>За години</th><th>Банкети</th><th>Чайові</th><th>Разом</th></tr></thead><tbody>'+(j.rows||[]).map(function(p){return'<tr><td>'+esc(p.n)+'</td><td>'+hm(p.min)+'</td><td>'+k2(p.base)+'</td><td>'+k2(p.bonus)+'</td><td>'+k2(p.tips)+'</td><td><b>'+k2(p.total)+'</b></td></tr>'}).join("")+'</tbody></table></div>';
+ h+='<p class="sub">Загальна ставка '+k2(j.rate)+' за годину (свою ставку працівнику ставлять в адмінці сайту, «Табель · зарплата»); премія з банкетів '+j.pct+'%. Дані з Telegram-табеля.</p>';
+ h+='<div class="tw"><table><thead><tr><th>Працівник</th><th>Годин</th><th>Ставка/год</th><th>За години</th><th>Банкети</th><th>Чайові</th><th>Разом</th></tr></thead><tbody>'+(j.rows||[]).map(function(p){return'<tr><td>'+esc(p.n)+'</td><td>'+hm(p.min)+'</td><td>'+(p.rates||[p.rate||j.rate]).map(k2).join(" і ")+'</td><td>'+k2(p.base)+'</td><td>'+k2(p.bonus)+'</td><td>'+k2(p.tips)+'</td><td><b>'+k2(p.total)+'</b></td></tr>'}).join("")+'</tbody></table></div>';
  if((j.warn||[]).length)h+='<h2>Увага</h2><ul>'+j.warn.map(function(w){return'<li>'+esc(w)+'</li>'}).join("")+'</ul>';
  var days={};(j.days||[]).forEach(function(x){(days[x.d]||(days[x.d]=[])).push(x)});var ds=Object.keys(days).sort().reverse();
  if(ds.length){h+='<h2>Табель по днях</h2><div class="tw"><table><thead><tr><th>Дата</th><th>Хто й скільки</th></tr></thead><tbody>'+ds.map(function(d){return'<tr><td>'+d.split("-").reverse().slice(0,2).join(".")+'</td><td>'+days[d].map(function(x){return esc(sn(x.n))+" "+hm(x.m)+(x.b?" (банкет "+hm(x.b)+")":"")}).join(", ")+'</td></tr>'}).join("")+'</tbody></table></div>'}
@@ -1159,12 +1159,14 @@ function luFor(d){var r=luRec(d);if(r)return{r:r,d:d,own:1};var ks=Object.keys(D
 function luType(nm){var n=nrm(nm),L=luTypes();for(var i=0;i<L.length;i++)if(nrm(L[i])===n)return L[i];var m=String(nm||"").match(/^\s*ланч\s*(\d+)\s*$/i);return m?"Ланч "+m[1]:""}
 var LUT={};
 function luMapRows(R){var out=[],unk=[],byI={};items().forEach(function(i){byI[nrm(i.n)]=i});(R||[]).forEach(function(r){var al0=alGet(r.n),f0=r.f>0?r.f:1;if(al0&&al0.x)return;
-  if(al0&&al0.t&&DOCS["sk:t:"+al0.t]&&!DOCS["sk:t:"+al0.t].del){var y0=DOCS["sk:t:"+al0.t].y||0;out.push({k:"t",id:al0.t,g:r.u==="порц"?(r.g||1)*(y0>0?y0:1)*f0:y0>0?(r.g>0?r.g*f0:y0*f0):f0});return}
+  if(al0&&al0.t&&DOCS["sk:t:"+al0.t]&&!DOCS["sk:t:"+al0.t].del){var y0=DOCS["sk:t:"+al0.t].y||0,yn0=luYN(DOCS["sk:t:"+al0.t],r);out.push({k:"t",id:al0.t,g:r.u==="порц"?(r.g||1)*(y0>0?y0:1)*f0:y0>0?(r.g>0?r.g*f0:y0*f0):yn0?r.g*f0/yn0:f0});return}
   var it=byI[nrm(r.n)]||(al0&&al0.i&&itemById(al0.i))||null;
   var f=r.f>0?r.f:1;
-  if(it||r.u==="шт"){if(it){var cq=(r.g||1)*f,cu=convU(cq,r.u||"шт",it.u);out.push({k:"i",id:it.id,g:cu.ok?cu.q:cq})}/* v55: грами ланчу → одиниці товару (кг/л) */else unk.push(r.n);return}
+  if(it||r.u==="шт"){if(it){var cq=(r.g||1)*f,cu=convU(cq,r.u||"шт",it.u);if(!cu.ok&&it.pk>0&&it.pu){var cp=convU(cq,r.u||"шт",it.pu);if(cp.ok)cu={q:cp.q/it.pk,ok:true}}/* v86: грами ланчу → штуки через вагу штуки */out.push({k:"i",id:it.id,g:cu.ok?cu.q:cq})}/* v55: грами ланчу → одиниці товару (кг/л) */else unk.push(r.n);return}
   var id=luMatchTc(r.n);if(!id){unk.push(r.n);return}var y=(DOCS["sk:t:"+id]||{}).y||0;
-  out.push({k:"t",id:id,g:r.u==="порц"?(r.g||1)*(y>0?y:1)*f:y>0?(r.g>0?r.g*f:y*f):f})});return{c:out,unk:unk}}
+  var yn=luYN(DOCS["sk:t:"+id],r);out.push({k:"t",id:id,g:r.u==="порц"?(r.g||1)*(y>0?y:1)*f:y>0?(r.g>0?r.g*f:y*f):yn?r.g*f/yn:f})});return{c:out,unk:unk}}
+/* v86: техкарта без «виходу»: вага порції з назви («Суп 300 г», «Узвар 1 л»), щоб ланч списував свою частку, а не цілу порцію; «2 шт» = 2 порції */
+function luYN(t,r){if(!t||t.y>0||!(r.g>0))return 0;if(r.u==="шт")return 1;if(r.u!=="г"&&r.u!=="мл")return 0;var m=String(t.n||"").match(/(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)*)\s*(кг|г|гр|мл|л)(?![а-яіїєґa-z])/i);if(!m)return 0;var v=m[1].split("/").reduce(function(s,x){return s+parseFloat(x.replace(",","."))},0);return /^(кг|л)$/i.test(m[2])?v*1000:v}
 function luActTy(d,t){var a=DOCS["sk:x:"+d],lu=a&&a.lu&&a.lu.ty;if(!lu)return null;var k=Object.keys(lu).filter(function(x){return nrm(x)===nrm(t)})[0];return k?luMapRows(lu[k]):null}
 function luComp(d,nm){var t=luType(nm);if(!t)return null;var own=luRec(d);if(own&&own.ty&&own.ty[t]&&own.ty[t].length)return own.ty[t];
  var A=luActTy(d,t);if(A&&A.c.length)return A.c;var f=luFor(d);if(!f||!f.r.ty||!f.r.ty[t]||!f.r.ty[t].length)return null;return f.r.ty[t]}
@@ -3330,7 +3332,7 @@ function box(){var s=document.getElementById("v51sec")||null;if(!s){if(tries++<4
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);box()}}
 if(typeof showTab==="function"){var _st=showTab;window.showTab=showTab=function(t){_st.apply(this,arguments);if(t==="set")box()}}
 box()})();
-(function(){var V="v85",D="17.12.2026";
+(function(){var V="v88",D="20.12.2026";
 function ver(){var s=document.getElementById("set");if(s&&!s.querySelector("#ver")){var p=document.createElement("p");p.id="ver";p.className="sub";p.style.cssText="margin:0 0 12px;font-weight:600";p.textContent="Версія застосунку: "+V+" · оновлено "+D;s.insertBefore(p,s.firstChild)}
  var m=document.getElementById("mode");if(m&&!document.getElementById("verside")){var q=document.createElement("p");q.id="verside";q.className="sub";q.textContent="Версія "+V;m.parentNode.appendChild(q)}}
 if(typeof renderSet==="function"){var _r=renderSet;window.renderSet=renderSet=function(){_r.apply(this,arguments);ver()}}
@@ -4067,6 +4069,7 @@ window.v84pre=async function(u,H,D){var ids=Object.keys(D);if(!ids.length)return
  if(!r.ok)return;var j=await r.json().catch(function(){return{}}),K=lj("latte-known","{}"),CF=lj("latte-conf","{}"),n=0;
  (j.rows||[]).forEach(function(x){if(!D[x.id]||CF[x.id])return;var th=x.del?null:x.data,h=hsh(th);if(K[x.id]===h)return;
   if(JSON.stringify(th)===JSON.stringify(DOCS[x.id]===undefined?null:DOCS[x.id]))return;
+  if(v88same(th,DOCS[x.id]))return;
   CF[x.id]={t:th,at:Date.now()};n++;log("conf",x.id,th||DOCS[x.id],th&&th.by||"")});
  if(n){ls("latte-conf",CF);card();if(typeof toast==="function")toast("Записів змінено на іншому пристрої: "+n+". Їх не відправлено, оберіть версію.")}};
 
@@ -4077,8 +4080,14 @@ window.v84known=function(docs,rows,D2){var K=lj("latte-known","{}");
   if(JSON.stringify(th)!==JSON.stringify(DOCS[x.id]===undefined?null:DOCS[x.id])&&!docs.some(function(d){return d.id===x.id}))log(x.del?"rdel":"remote",x.id,th||DOCS[x.id],th&&th.by||"")});
  var ks=Object.keys(K);if(ks.length>2000)ks.slice(0,ks.length-2000).forEach(function(k){delete K[k]});ls("latte-known",K)};
 
+/* v88: однакові записи (різниться лише час і хто зберіг) — не конфлікт */
+function v88strip(o){if(!o||typeof o!=="object")return o;var c={};Object.keys(o).forEach(function(k){if(k!=="ts"&&k!=="by")c[k]=o[k]});return c}
+function v88same(a,b){if(a==null||b==null)return false;var x=v88strip(a),y=v88strip(b),ks={};Object.keys(x).concat(Object.keys(y)).forEach(function(k){ks[k]=1});return Object.keys(ks).every(function(k){return JSON.stringify(x[k])===JSON.stringify(y[k])})}
+window.v88same=v88same;
+function v88clean(){var CF=lj("latte-conf","{}"),n=0;Object.keys(CF).forEach(function(id){if(CF[id]&&v88same(CF[id].t,DOCS[id])){delete CF[id];n++;log("keep",id,DOCS[id],"авто")}});
+ if(n){ls("latte-conf",CF);if(typeof tgSync==="function")setTimeout(function(){tgSync(1,1)},800)}return n}
 /* картка на «Сьогодні» і вибір версії */
-function card(){var ov=$("ov");if(!ov)return;var CF=lj("latte-conf","{}"),n=Object.keys(CF).length,c=$("v84cf");
+function card(){v88clean();var ov=$("ov");if(!ov)return;var CF=lj("latte-conf","{}"),n=Object.keys(CF).length,c=$("v84cf");
  if(!n){if(c)c.remove();return}
  if(!c){c=document.createElement("div");c.id="v84cf";c.className="c";c.style.cssText="order:0;border-color:var(--warn,#c80)";ov.insertBefore(c,ov.firstChild)}
  c.innerHTML='<b>⚠️ '+(n===1?"Один запис змінили":"Записів змінили: "+n)+' і тут, і на іншому пристрої</b><p class="sub">Поки ви не оберете версію, ці записи не відправляються, тому нічого не загубиться.</p><div class="row"><button class="b" type="button" data-v84o="1">Переглянути</button></div>'}
